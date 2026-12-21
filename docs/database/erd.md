@@ -1,4 +1,4 @@
-# Phase 1–4 entity relationship diagram
+# Phase 1–6 entity relationship diagram
 
 ```mermaid
 erDiagram
@@ -16,9 +16,26 @@ erDiagram
  USER_ACCOUNTS o|--o{ SECURITY_AUDIT_EVENTS : actor
  USER_ACCOUNTS o|--o{ SECURITY_AUDIT_EVENTS : subject
  EMPLOYEES o|--o{ SECURITY_AUDIT_EVENTS : subject
+ USER_ACCOUNTS ||--o{ DOCUMENTS : uploads
+ EMPLOYEES o|--o{ DOCUMENTS : owns
+ DOCUMENTS ||--|{ DOCUMENT_VERSIONS : versions
+ USER_ACCOUNTS ||--o{ DOCUMENT_VERSIONS : uploads
+ DOCUMENTS ||--o{ DOCUMENT_LINKS : links
+ USER_ACCOUNTS ||--o{ DOCUMENT_LINKS : links
+ DOCUMENTS ||--o{ DOCUMENT_SHARES : shares
+ EMPLOYEES ||--o{ DOCUMENT_SHARES : receives
+ USER_ACCOUNTS ||--o{ DOCUMENT_SHARES : grants
  DEPARTMENTS ||--o{ PROJECTS : owns
  PROJECTS ||--o{ PROJECT_DEPARTMENTS : adds
  DEPARTMENTS ||--o{ PROJECT_DEPARTMENTS : participates
+ PROJECTS o|--o{ TASKS : tracks
+ DEPARTMENTS ||--o{ TASKS : owns
+ TASKS ||--o{ TASK_ASSIGNEES : assigns
+ EMPLOYEES ||--o{ TASK_ASSIGNEES : receives
+ TASKS ||--o{ TASK_COLLABORATING_DEPARTMENTS : collaborates
+ DEPARTMENTS ||--o{ TASK_COLLABORATING_DEPARTMENTS : participates
+ TASKS ||--o{ TASK_STATUS_HISTORY : records
+ EMPLOYEES ||--o{ TASK_STATUS_HISTORY : changes
  ORGANIZATIONS { BIGINT id PK VARCHAR name VARCHAR code }
  DEPARTMENTS { BIGINT id PK BIGINT organization_id FK VARCHAR name VARCHAR code }
  EMPLOYEES { BIGINT id PK VARCHAR employee_number VARCHAR email VARCHAR employment_status }
@@ -33,6 +50,14 @@ erDiagram
  SECURITY_AUDIT_EVENTS { BIGINT id PK BIGINT actor_account_id FK BIGINT subject_account_id FK BIGINT subject_employee_id FK VARCHAR event_type DATETIME occurred_at }
  PROJECTS { BIGINT id PK VARCHAR code VARCHAR name BIGINT owner_department_id FK DATE start_date DATE expected_end_date DATE actual_completion_date VARCHAR status BOOLEAN is_active }
  PROJECT_DEPARTMENTS { BIGINT project_id PK FK BIGINT department_id PK FK DATETIME added_at }
+ TASKS { BIGINT id PK VARCHAR code BIGINT project_id FK BIGINT owner_department_id FK BIGINT task_lead_employee_id FK VARCHAR status VARCHAR priority BIGINT approved_by_employee_id FK }
+ TASK_ASSIGNEES { BIGINT id PK BIGINT task_id FK BIGINT employee_id FK BIGINT assigned_by_employee_id FK DATETIME assigned_at }
+ TASK_COLLABORATING_DEPARTMENTS { BIGINT task_id PK FK BIGINT department_id PK FK }
+ TASK_STATUS_HISTORY { BIGINT id PK BIGINT task_id FK VARCHAR from_status VARCHAR to_status BIGINT actor_employee_id FK DATETIME changed_at }
+ DOCUMENTS { BIGINT id PK VARCHAR title VARCHAR description BIGINT uploaded_by_account_id FK BIGINT owner_employee_id FK INT current_version VARCHAR status DATETIME created_at }
+ DOCUMENT_VERSIONS { BIGINT id PK BIGINT document_id FK INT version_number VARCHAR original_filename CHAR storage_key VARCHAR media_type BIGINT file_size CHAR sha256 BIGINT uploaded_by_account_id FK }
+ DOCUMENT_LINKS { BIGINT id PK BIGINT document_id FK VARCHAR resource_type BIGINT resource_id BIGINT linked_by_account_id FK DATETIME linked_at }
+ DOCUMENT_SHARES { BIGINT id PK BIGINT document_id FK BIGINT employee_id FK VARCHAR permission BIGINT granted_by_account_id FK DATETIME created_at }
 ```
 
 Employee department membership is the department source of truth. A current membership has a null `end_date`; the service transaction closes the prior row before adding a new current row.
@@ -40,3 +65,7 @@ Employee department membership is the department source of truth. A current memb
 `active_employee_id` and `active_assignment_key` are generated MySQL columns backing unique constraints; they are not editable entity properties. Role assignment revocation is stored in `revoked_at` to preserve history. Password reset values are stored only as SHA-256 hashes. Login attempts contain only hashed email/IP keys.
 
 Each project has exactly one non-null owner department enforced by the foreign key on `projects.owner_department_id`. The effective participant set is the owner plus zero or more additional rows in `project_departments`; this makes owner participation structural without circular foreign keys or privileged triggers. The service validates that API requests include the owner and writes project and additional participation changes in one transaction. Project visibility is based on organization-wide roles or the viewer's authorized/current participating department scope.
+
+Tasks may optionally reference a project, have one owning department, additional collaborating departments, assignees and an optional lead. Only the owning Department Head may approve completion. Status changes are retained in `task_status_history` and recorded through the shared security audit service.
+
+Documents store metadata in MySQL and file bytes in configurable filesystem storage. Every upload creates a new immutable `document_versions` row with a generated UUID storage key, checksum and unique per-document version number. `document_links` points to an employee, department, project or task using a checked resource type and resource ID; these polymorphic IDs are validated by the service because a single relational foreign key cannot target four tables. `document_shares` grants explicit READ, UPDATE or SHARE rights to an employee. Deactivation changes document status and retains all versions. Document activity is recorded as append-only `security_audit_events` rows.
