@@ -52,6 +52,9 @@ public class EmployeeAccessService {
 
     public void assertCanView(Long targetEmployeeId) {
         CurrentPrincipal p = current.require();
+        if (targetEmployeeId == null || p.employeeId() == null) {
+            throw new org.springframework.security.access.AccessDeniedException("Access denied");
+        }
         if (
             !p.permissionCodes().contains("EMPLOYEE_VIEW")
         ) throw new org.springframework.security.access.AccessDeniedException("Access denied");

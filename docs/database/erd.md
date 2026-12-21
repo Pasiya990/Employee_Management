@@ -1,4 +1,4 @@
-# Phase 1 and 2 entity relationship diagram
+# Phase 1–4 entity relationship diagram
 
 ```mermaid
 erDiagram
@@ -16,6 +16,9 @@ erDiagram
  USER_ACCOUNTS o|--o{ SECURITY_AUDIT_EVENTS : actor
  USER_ACCOUNTS o|--o{ SECURITY_AUDIT_EVENTS : subject
  EMPLOYEES o|--o{ SECURITY_AUDIT_EVENTS : subject
+ DEPARTMENTS ||--o{ PROJECTS : owns
+ PROJECTS ||--|{ PROJECT_DEPARTMENTS : participates
+ DEPARTMENTS ||--o{ PROJECT_DEPARTMENTS : participates
  ORGANIZATIONS { BIGINT id PK VARCHAR name VARCHAR code }
  DEPARTMENTS { BIGINT id PK BIGINT organization_id FK VARCHAR name VARCHAR code }
  EMPLOYEES { BIGINT id PK VARCHAR employee_number VARCHAR email VARCHAR employment_status }
@@ -28,8 +31,12 @@ erDiagram
  PASSWORD_RESET_TOKENS { BIGINT id PK BIGINT user_account_id FK CHAR token_hash DATETIME expires_at DATETIME used_at }
  LOGIN_ATTEMPTS { BIGINT id PK CHAR email_key INT failed_attempts DATETIME locked_until }
  SECURITY_AUDIT_EVENTS { BIGINT id PK BIGINT actor_account_id FK BIGINT subject_account_id FK BIGINT subject_employee_id FK VARCHAR event_type DATETIME occurred_at }
+ PROJECTS { BIGINT id PK VARCHAR code VARCHAR name BIGINT owner_department_id FK DATE start_date DATE expected_end_date DATE actual_completion_date VARCHAR status BOOLEAN is_active }
+ PROJECT_DEPARTMENTS { BIGINT project_id PK FK BIGINT department_id PK FK DATETIME added_at }
 ```
 
 Employee department membership is the department source of truth. A current membership has a null `end_date`; the service transaction closes the prior row before adding a new current row.
 
 `active_employee_id` and `active_assignment_key` are generated MySQL columns backing unique constraints; they are not editable entity properties. Role assignment revocation is stored in `revoked_at` to preserve history. Password reset values are stored only as SHA-256 hashes. Login attempts contain only hashed email/IP keys.
+
+Each project has one owner department and a set of participating departments. The service requires the owner to remain in that set and writes project and participation changes in one transaction. Project visibility is based on organization-wide roles or the viewer's authorized/current participating department scope.
