@@ -87,12 +87,27 @@ class EmployeeAccessServiceTest {
         verifyNoInteractions(memberships);
     }
 
+    @Test
+    void nullEmployeeIdsAreDeniedWithoutRepositoryAccess() {
+        CurrentPrincipal principal = principal("EMPLOYEE", null, null);
+        when(current.require()).thenReturn(principal);
+        EmployeeAccessService access = new EmployeeAccessService(current, memberships);
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () ->
+            access.assertCanView(null)
+        );
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () ->
+            access.assertCanView(2L)
+        );
+        verifyNoInteractions(memberships);
+    }
+
     private static CurrentPrincipal principal(String code, Long employeeId, Long departmentId) {
         Employee e = new Employee();
         e.id = employeeId;
         e.employmentStatus = EmploymentStatus.ACTIVE;
         UserAccount a = new UserAccount();
-        a.id = employeeId + 100;
+        a.id = employeeId == null ? 100L : employeeId + 100;
         a.employee = e;
         a.email = "user@example.org";
         a.passwordHash = "hash";

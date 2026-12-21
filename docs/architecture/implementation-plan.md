@@ -16,6 +16,14 @@ Delivered: BCrypt accounts linked to employees, server-side sessions, CSRF/CORS 
 
 Verification: migrations V6–V14 validated/applied to local MySQL; Hibernate schema validation passed; application startup, health, CSRF bootstrap and unauthenticated API rejection were checked. Unit and MVC tests cover password policy, principal permissions, employee department scope, role assignment safeguards, health, and membership transfer logic. Docker/Testcontainers is unavailable, so real login/logout, reset mail delivery, session expiry, and database rollback tests remain unverified. Configure SMTP and production cookie/CORS settings before deployment.
 
+## Phase 4 — Project management
+
+Status: **Implemented; Maven unit tests pass and Flyway/Hibernate startup validation passed against configured local MySQL.**
+
+Delivered: project lifecycle API, unique project codes, owner and participating departments, search/filter/pagination, department-based visibility, and audit events. Task management is not included.
+
+Verification: migration V15 applied and Hibernate schema validation passed. Project service and authorization unit tests passed. Database-backed rollback and live project search/pagination tests remain unverified.
+
 ## Later phases
 
 Projects, tasks, documents, performance, notifications, and frontend work are not part of Phase 1.
