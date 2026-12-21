@@ -1,7 +1,10 @@
+
 package com.slecic.slecic_management.security.audit;
 
 import jakarta.validation.constraints.*;
+import java.time.LocalDateTime;
 import org.springframework.data.domain.*;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -11,10 +14,10 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/security/audit-events")
 public class SecurityAuditController {
 
-    private final SecurityAuditRepository events;
+    private final SecurityAuditService audit;
 
-    public SecurityAuditController(SecurityAuditRepository e) {
-        events = e;
+    public SecurityAuditController(SecurityAuditService audit) {
+        this.audit = audit;
     }
 
     public record View(
@@ -23,18 +26,22 @@ public class SecurityAuditController {
         Long subjectAccountId,
         Long subjectEmployeeId,
         String eventType,
+        String resourceType,
+        Long resourceId,
         String details,
-        java.time.LocalDateTime occurredAt
+        LocalDateTime occurredAt
     ) {
-        static View of(SecurityAuditEvent e) {
+        static View of(SecurityAuditEvent event) {
             return new View(
-                e.id,
-                e.actor == null ? null : e.actor.id,
-                e.subjectAccount == null ? null : e.subjectAccount.id,
-                e.subjectEmployee == null ? null : e.subjectEmployee.id,
-                e.eventType,
-                e.details,
-                e.occurredAt
+                event.id,
+                event.actor == null ? null : event.actor.id,
+                event.subjectAccount == null ? null : event.subjectAccount.id,
+                event.subjectEmployee == null ? null : event.subjectEmployee.id,
+                event.eventType,
+                event.resourceType,
+                event.resourceId,
+                event.details,
+                event.occurredAt
             );
         }
     }
@@ -43,16 +50,57 @@ public class SecurityAuditController {
     @PreAuthorize("hasAuthority('AUDIT_VIEW')")
     public Page<View> list(
         @RequestParam(defaultValue = "0") @Min(0) int page,
-        @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size
+        @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size,
+
+        @RequestParam(required = false)
+        @Size(max = 100) String eventType,
+
+        @RequestParam(required = false)
+        @Positive Long actorAccountId,
+
+        @RequestParam(required = false)
+        @Positive Long subjectAccountId,
+
+        @RequestParam(required = false)
+        @Positive Long subjectEmployeeId,
+
+        @RequestParam(required = false)
+        @Size(max = 50) String resourceType,
+
+        @RequestParam(required = false)
+        @Positive Long resourceId,
+
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+        LocalDateTime from,
+
+        @RequestParam(required = false)
+        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+        LocalDateTime to
     ) {
-        return events
-            .findAll(
-                PageRequest.of(
-                    page,
-                    size,
-                    Sort.by("occurredAt").descending().and(Sort.by("id").descending())
-                )
-            )
-            .map(View::of);
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException(
+                "'from' must not be after 'to'"
+            );
+        }
+
+        Pageable pageable = PageRequest.of(
+            page,
+            size,
+            Sort.by("occurredAt").descending()
+                .and(Sort.by("id").descending())
+        );
+
+        return audit.search(
+            eventType,
+            actorAccountId,
+            subjectAccountId,
+            subjectEmployeeId,
+            resourceType,
+            resourceId,
+            from,
+            to,
+            pageable
+        ).map(View::of);
     }
 }

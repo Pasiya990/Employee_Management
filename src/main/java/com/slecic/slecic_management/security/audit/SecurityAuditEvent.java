@@ -1,3 +1,4 @@
+
 package com.slecic.slecic_management.security.audit;
 
 import com.slecic.slecic_management.employee.Employee;
@@ -27,6 +28,12 @@ public class SecurityAuditEvent {
 
     @Column(name = "event_type", nullable = false, length = 100)
     public String eventType;
+
+    @Column(name = "resource_type", length = 50)
+    public String resourceType;
+
+    @Column(name = "resource_id")
+    public Long resourceId;
 
     @Column(length = 500)
     public String details;
