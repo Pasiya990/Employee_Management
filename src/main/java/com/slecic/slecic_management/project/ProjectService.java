@@ -82,7 +82,9 @@ public class ProjectService {
                 subquery.select(projectDepartment.get("id"))
                     .where(cb.equal(projectDepartment.get("id"), root.get("id")),
                         joinedDepartment.get("id").in(scope.isEmpty() ? Set.of(-1L) : scope));
-                predicate = cb.and(predicate, cb.exists(subquery));
+                predicate = cb.and(predicate, cb.or(
+                    root.get("ownerDepartment").get("id").in(scope.isEmpty() ? Set.of(-1L) : scope),
+                    cb.exists(subquery)));
             } else if (departmentId != null) {
                 var subquery = query.subquery(Long.class);
                 var projectDepartment = subquery.from(Project.class);
@@ -90,7 +92,9 @@ public class ProjectService {
                 subquery.select(projectDepartment.get("id"))
                     .where(cb.equal(projectDepartment.get("id"), root.get("id")),
                         cb.equal(joinedDepartment.get("id"), departmentId));
-                predicate = cb.and(predicate, cb.exists(subquery));
+                predicate = cb.and(predicate, cb.or(
+                    cb.equal(root.get("ownerDepartment").get("id"), departmentId),
+                    cb.exists(subquery)));
             }
             return predicate;
         };
@@ -121,7 +125,9 @@ public class ProjectService {
         project.description = request.description();
         project.objectives = request.objectives();
         project.ownerDepartment = requireActiveDepartment(request.ownerDepartmentId());
-        project.participatingDepartments = resolveDepartments(ids);
+        project.participatingDepartments = resolveDepartments(ids).stream()
+            .filter(department -> !department.id.equals(project.ownerDepartment.id))
+            .collect(Collectors.toCollection(LinkedHashSet::new));
         project.startDate = request.startDate();
         project.expectedEndDate = request.expectedEndDate();
         project.actualCompletionDate = request.actualCompletionDate();
@@ -175,7 +181,9 @@ public class ProjectService {
             "Owning department must remain a participating department");
         access.assertCanManageDepartments(requested);
         Set<Long> before = project.participatingDepartments.stream().map(d -> d.id).collect(Collectors.toSet());
-        Set<Department> resolved = resolveDepartments(requested);
+        Set<Department> resolved = resolveDepartments(requested).stream()
+            .filter(department -> !department.id.equals(project.ownerDepartment.id))
+            .collect(Collectors.toCollection(LinkedHashSet::new));
         project.participatingDepartments.clear();
         project.participatingDepartments.addAll(resolved);
         Project saved = projects.save(project);
@@ -263,9 +271,11 @@ public class ProjectService {
     }
 
     private static View view(Project project) {
-        Set<DepartmentView> participating = project.participatingDepartments.stream()
+        Set<DepartmentView> participating = new LinkedHashSet<>(project.participatingDepartments.stream()
             .map(department -> new DepartmentView(department.id, department.code, department.name))
-            .collect(Collectors.toUnmodifiableSet());
+            .toList());
+        participating.add(new DepartmentView(project.ownerDepartment.id, project.ownerDepartment.code,
+            project.ownerDepartment.name));
         return new View(project.id, project.name, project.code, project.description, project.objectives,
             project.ownerDepartment.id, project.ownerDepartment.name, participating, project.startDate,
             project.expectedEndDate, project.actualCompletionDate, project.status, project.active);

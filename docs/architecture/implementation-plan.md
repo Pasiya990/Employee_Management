@@ -18,11 +18,11 @@ Verification: migrations V6–V14 validated/applied to local MySQL; Hibernate sc
 
 ## Phase 4 — Project management
 
-Status: **Implemented; Maven unit tests pass and Flyway/Hibernate startup validation passed against configured local MySQL.**
+Status: **Implemented; unit tests pass. Persistence integration tests are present but skipped when Docker is unavailable.**
 
 Delivered: project lifecycle API, unique project codes, owner and participating departments, search/filter/pagination, department-based visibility, and audit events. Task management is not included.
 
-Verification: migration V15 applied and Hibernate schema validation passed. Project service and authorization unit tests passed. Database-backed rollback and live project search/pagination tests remain unverified.
+Verification: migrations V15–V16 applied and Hibernate schema validation passed against configured local MySQL. Project service and authorization unit tests passed. The Testcontainers/MySQL persistence integration test suite was skipped in this environment because Docker was unavailable, so its transaction rollback and search/filter/pagination tests did not execute locally.
 
 ## Later phases
 

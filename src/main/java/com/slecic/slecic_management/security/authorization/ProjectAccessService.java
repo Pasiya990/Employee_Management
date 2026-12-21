@@ -40,7 +40,8 @@ public class ProjectAccessService {
         CurrentPrincipal principal = current.require();
         if (principal.isOrganizationWide()) return;
         Set<Long> visible = visibleDepartmentIds();
-        boolean permitted = project.participatingDepartments.stream()
+        boolean permitted = project.ownerDepartment != null && visible.contains(project.ownerDepartment.id)
+            || project.participatingDepartments.stream()
             .anyMatch(department -> visible.contains(department.id));
         if (!permitted) throw new AccessDeniedException("Access denied");
     }
@@ -50,7 +51,8 @@ public class ProjectAccessService {
         if (principal.isOrganizationWide()) return;
         if (!principal.roleCodes().contains("DEPARTMENT_HEAD")) throw new AccessDeniedException("Access denied");
         Set<Long> scope = visibleDepartmentIds();
-        boolean permitted = project.participatingDepartments.stream()
+        boolean permitted = project.ownerDepartment != null && scope.contains(project.ownerDepartment.id)
+            || project.participatingDepartments.stream()
             .anyMatch(department -> scope.contains(department.id));
         if (!permitted) throw new AccessDeniedException("Access denied");
     }
