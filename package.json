@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "scripts": {
+    "format": "prettier --write \"src/**/*.java\"",
+    "format:check": "prettier --check \"src/**/*.java\""
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3",
+    "prettier-plugin-java": "^2.12.0"
+  }
+}
