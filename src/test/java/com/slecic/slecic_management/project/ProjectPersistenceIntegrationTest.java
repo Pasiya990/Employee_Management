@@ -9,6 +9,8 @@ import com.slecic.slecic_management.security.account.*;
 import com.slecic.slecic_management.security.assignment.EmployeeRoleAssignment;
 import com.slecic.slecic_management.security.auth.CurrentPrincipal;
 import com.slecic.slecic_management.security.role.SystemRole;
+import com.slecic.slecic_management.membership.*;
+import com.slecic.slecic_management.task.*;
 import java.time.LocalDate;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -51,6 +53,10 @@ class ProjectPersistenceIntegrationTest {
     @Autowired DepartmentRepository departments;
     @Autowired EmployeeRepository employees;
     @Autowired UserAccountRepository accounts;
+    @Autowired MembershipRepository memberships;
+    @Autowired TaskService tasks;
+    @Autowired TaskRepository taskRepository;
+    @Autowired TaskStatusHistoryRepository taskHistory;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactionManager;
 
@@ -78,6 +84,11 @@ class ProjectPersistenceIntegrationTest {
         employee.employmentStatus = EmploymentStatus.ACTIVE;
         employee.dateJoined = LocalDate.of(2020, 1, 1);
         employee = employees.saveAndFlush(employee);
+        EmployeeDepartmentMembership membership = new EmployeeDepartmentMembership();
+        membership.employee = employee;
+        membership.department = owner;
+        membership.startDate = LocalDate.of(2020, 1, 1);
+        memberships.saveAndFlush(membership);
         actor = new UserAccount();
         actor.employee = employee;
         actor.email = employee.email;
@@ -96,6 +107,13 @@ class ProjectPersistenceIntegrationTest {
                 "AND constraint_name = 'ck_test_fail_project_link'", Integer.class);
         if (count != null && count > 0) {
             jdbc.execute("ALTER TABLE project_departments DROP CHECK ck_test_fail_project_link");
+        }
+        Integer taskConstraint = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM information_schema.table_constraints " +
+                "WHERE constraint_schema = DATABASE() AND table_name = 'task_collaborating_departments' " +
+                "AND constraint_name = 'ck_test_fail_task_link'", Integer.class);
+        if (taskConstraint != null && taskConstraint > 0) {
+            jdbc.execute("ALTER TABLE task_collaborating_departments DROP CHECK ck_test_fail_task_link");
         }
     }
 
@@ -163,6 +181,48 @@ class ProjectPersistenceIntegrationTest {
         assertFalse(projectRepository.existsByCodeIgnoreCase(code));
     }
 
+    @Test
+    void taskPersistsOperationalAndProjectLinkedWithAssigneesAndLead() {
+        ProjectService.View project = projects.create(request("TASK-PROJECT", Set.of(owner.id, partner.id)));
+        TaskService.View created = tasks.create(taskRequest("PROJECT", project.id(), Set.of(partner.id), Set.of(actor.employee.id)));
+
+        Task persisted = taskRepository.findDetailedById(created.id()).orElseThrow();
+        assertEquals(project.id(), persisted.project.id);
+        assertEquals(owner.id, persisted.ownerDepartment.id);
+        assertEquals(actor.employee.id, persisted.taskLead.id);
+        assertEquals(Set.of(actor.employee.id), created.assigneeEmployeeIds());
+        assertTrue(persisted.collaboratingDepartments.stream().anyMatch(d -> d.id.equals(partner.id)));
+
+        TaskService.View operational = tasks.create(taskRequest("OPS", null, Set.of(), Set.of(actor.employee.id)));
+        assertNull(taskRepository.findById(operational.id()).orElseThrow().project);
+    }
+
+    @Test
+    void taskLifecycleRequiresOwningDepartmentHeadApprovalAndStoresHistory() {
+        TaskService.View created = tasks.create(taskRequest("APPROVAL", null, Set.of(), Set.of(actor.employee.id)));
+        tasks.changeStatus(created.id(), TaskStatus.IN_PROGRESS, "Started");
+        tasks.submitForReview(created.id(), "Ready for approval");
+
+        authenticateAsDepartmentHead(actor, owner);
+        TaskService.View completed = tasks.approve(created.id(), "Accepted");
+
+        assertEquals(TaskStatus.COMPLETED, completed.status());
+        assertEquals(actor.employee.id, completed.approvedByEmployeeId());
+        assertEquals(List.of(TaskStatus.TODO, TaskStatus.IN_PROGRESS, TaskStatus.IN_REVIEW, TaskStatus.COMPLETED),
+            taskHistory.findByTaskIdOrderByChangedAtAscIdAsc(created.id()).stream().map(h -> h.toStatus).toList());
+    }
+
+    @Test
+    void failingCrossDepartmentParticipationRollsBackTaskCreation() {
+        jdbc.execute("ALTER TABLE task_collaborating_departments ADD CONSTRAINT ck_test_fail_task_link " +
+            "CHECK (department_id <> " + partner.id + ")");
+        String code = "T-ROLLBACK-" + suffix;
+
+        assertThrows(RuntimeException.class, () -> tasks.create(taskRequest(code, null, Set.of(partner.id), Set.of(actor.employee.id))));
+
+        assertFalse(taskRepository.existsByCodeIgnoreCase(code));
+    }
+
     private ProjectService.CreateRequest request(String codePart, Set<Long> participants) {
         return new ProjectService.CreateRequest("Project " + codePart, "P-" + codePart + "-" + suffix,
             null, "Integration objective", owner.id, participants, LocalDate.of(2025, 1, 1),
@@ -183,6 +243,26 @@ class ProjectPersistenceIntegrationTest {
         invalid.passwordHash = actor.passwordHash;
         invalid.accountStatus = actor.accountStatus;
         authenticate(invalid);
+    }
+
+    private void authenticateAsDepartmentHead(UserAccount account, Department scope) {
+        SystemRole role = new SystemRole();
+        role.code = "DEPARTMENT_HEAD";
+        role.rolePermissions = List.of();
+        EmployeeRoleAssignment assignment = new EmployeeRoleAssignment();
+        assignment.role = role;
+        assignment.department = scope;
+        CurrentPrincipal principal = new CurrentPrincipal(account, List.of(assignment), Set.of(scope.id));
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+    }
+
+    private TaskService.CreateRequest taskRequest(String codePart, Long projectId,
+        Set<Long> collaborators, Set<Long> assigneeIds) {
+        return new TaskService.CreateRequest("T-" + codePart + "-" + suffix,
+            "Task " + codePart, "Integration task", projectId, owner.id, collaborators,
+            assigneeIds, assigneeIds.stream().findFirst().orElse(null), LocalDate.of(2025, 6, 1),
+            TaskPriority.HIGH);
     }
 
     private static CurrentPrincipal principal(UserAccount account) {

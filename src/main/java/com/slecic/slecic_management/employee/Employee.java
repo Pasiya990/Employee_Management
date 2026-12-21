@@ -11,6 +11,8 @@ public class Employee {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
+    public Long getId() { return id; }
+
     @Column(name = "employee_number", nullable = false, length = 50, unique = true)
     public String employeeNumber;
 

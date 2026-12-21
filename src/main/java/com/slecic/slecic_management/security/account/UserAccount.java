@@ -18,6 +18,8 @@ public class UserAccount {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
+    public Long getId() { return id; }
+
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "employee_id", nullable = false)
     public Employee employee;

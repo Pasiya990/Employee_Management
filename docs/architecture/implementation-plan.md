@@ -24,6 +24,26 @@ Delivered: project lifecycle API, unique project codes, owner and participating 
 
 Verification: migrations V15–V16 applied and Hibernate schema validation passed against configured local MySQL. Project service and authorization unit tests passed. The Testcontainers/MySQL persistence integration test suite was skipped in this environment because Docker was unavailable, so its transaction rollback and search/filter/pagination tests did not execute locally.
 
+## Phase 5 — Task management
+
+Status: **Implemented and verified.**
+
+Delivered: operational and project-linked tasks, department collaboration, assignees and task leads, lifecycle transitions, owning Department Head approval, status history, authorization scope checks, and audit events.
+
+Verification: migration V17 and JPA mappings were exercised by the MySQL Testcontainers integration suite. `./mvnw test` passed with all tests executed.
+
+## Phase 6 — Document management
+
+Status: **Implemented and verified.**
+
+Delivered: document metadata and immutable versions, configurable local filesystem storage, type/size validation, links to employees/departments/projects/tasks, explicit employee shares, soft deactivation, scoped access checks and audit events. See [`docs/api/phase-6-api.md`](../api/phase-6-api.md). Migration V18 adds document metadata, versions, links, shares, checks/indexes, and `DOCUMENT_UPDATE`/`DOCUMENT_SHARE` permissions. Object storage can replace the filesystem adapter later by implementing the storage boundary.
+
+Verification: `./mvnw test` passed with 59 tests, no failures/errors/skips. MySQL 8.4 Testcontainers exercised V18, file metadata, version persistence, rollback cleanup, search/pagination, sharing, department scope, invalid files, soft deactivation and audit events.
+
+## Phase 7 — Performance management
+
+Not started.
+
 ## Later phases
 
-Projects, tasks, documents, performance, notifications, and frontend work are not part of Phase 1.
+Performance, notifications and frontend work remain outside completed Phases 1–6.
