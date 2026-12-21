@@ -17,7 +17,7 @@ erDiagram
  USER_ACCOUNTS o|--o{ SECURITY_AUDIT_EVENTS : subject
  EMPLOYEES o|--o{ SECURITY_AUDIT_EVENTS : subject
  DEPARTMENTS ||--o{ PROJECTS : owns
- PROJECTS ||--|{ PROJECT_DEPARTMENTS : participates
+ PROJECTS ||--o{ PROJECT_DEPARTMENTS : adds
  DEPARTMENTS ||--o{ PROJECT_DEPARTMENTS : participates
  ORGANIZATIONS { BIGINT id PK VARCHAR name VARCHAR code }
  DEPARTMENTS { BIGINT id PK BIGINT organization_id FK VARCHAR name VARCHAR code }
@@ -39,4 +39,4 @@ Employee department membership is the department source of truth. A current memb
 
 `active_employee_id` and `active_assignment_key` are generated MySQL columns backing unique constraints; they are not editable entity properties. Role assignment revocation is stored in `revoked_at` to preserve history. Password reset values are stored only as SHA-256 hashes. Login attempts contain only hashed email/IP keys.
 
-Each project has one owner department and a set of participating departments. The service requires the owner to remain in that set and writes project and participation changes in one transaction. Project visibility is based on organization-wide roles or the viewer's authorized/current participating department scope.
+Each project has exactly one non-null owner department enforced by the foreign key on `projects.owner_department_id`. The effective participant set is the owner plus zero or more additional rows in `project_departments`; this makes owner participation structural without circular foreign keys or privileged triggers. The service validates that API requests include the owner and writes project and additional participation changes in one transaction. Project visibility is based on organization-wide roles or the viewer's authorized/current participating department scope.
