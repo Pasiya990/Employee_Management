@@ -17,6 +17,8 @@ public class Task {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
+    public Long getId() { return id; }
+
     @Column(nullable = false, length = 50, unique = true)
     public String code;
 
