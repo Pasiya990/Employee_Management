@@ -47,3 +47,11 @@ Not started.
 ## Later phases
 
 Performance, notifications and frontend work remain outside completed Phases 1–6.
+
+## Phase 7 — Performance management
+
+Status: **Implemented and verified.**
+
+Delivered: configurable review periods and weighted criteria, employee self-assessments, scoped manager evaluations, organization-wide approval, measurable objectives, contextual task/project/document/other evidence, immutable evaluation snapshots, review status history and audit events. No automated or AI employee scoring is used. Migration V19 adds the performance tables and permissions. See [`docs/api/phase-7-api.md`](../api/phase-7-api.md).
+
+Verification: `./mvnw -Dtest=PerformanceScoreCalculatorTest,PerformancePersistenceIntegrationTest test` passed with 7 tests, no failures/errors/skips. Full `./mvnw test` passed with 66 tests, no failures/errors/skips. MySQL 8.4 Testcontainers applied V19 and exercised lifecycle, department/self access, task/document evidence, audit history and rollback.

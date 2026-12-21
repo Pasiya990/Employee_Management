@@ -11,6 +11,8 @@ public class Document {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
+    public Long getId() { return id; }
+
     @Column(nullable = false, length = 200)
     public String title;
 
