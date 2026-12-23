@@ -34,9 +34,9 @@ public class SecurityAuditController {
         static View of(SecurityAuditEvent event) {
             return new View(
                 event.id,
-                event.actor == null ? null : event.actor.id,
-                event.subjectAccount == null ? null : event.subjectAccount.id,
-                event.subjectEmployee == null ? null : event.subjectEmployee.id,
+                event.actor == null ? null : event.actor.getId(),
+                event.subjectAccount == null ? null : event.subjectAccount.getId(),
+                event.subjectEmployee == null ? null : event.subjectEmployee.getId(),
                 event.eventType,
                 event.resourceType,
                 event.resourceId,
