@@ -1,7 +1,9 @@
 
 package com.slecic.slecic_management.notification;
 
-public class NotificationNotFoundException extends RuntimeException {
+import com.slecic.slecic_management.common.exception.MissingResource;
+
+public class NotificationNotFoundException extends MissingResource {
 
     public NotificationNotFoundException() {
         super("Notification not found");
