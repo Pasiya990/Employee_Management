@@ -20,11 +20,12 @@ import type { PageResponse } from '@/types/api';
 const PAGE_SIZE = 20;
 
 export function EmployeesPage() {
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
-  const canCreate = hasPermission('EMPLOYEE_CREATE');
+  const isSystemAdmin = user?.roles.includes('SYSTEM_ADMIN') ?? false;
+  const canCreate = isSystemAdmin && hasPermission('EMPLOYEE_CREATE');
   const canViewDepartments = hasPermission('DEPARTMENT_VIEW');
 
   const [searchInput, setSearchInput] = useState('');

@@ -274,7 +274,7 @@ public class TaskService {
     public List<HistoryView> history(Long id) {
         Task task = requireTask(id); access.assertCanView(task);
         return history.findByTaskIdOrderByChangedAtAscIdAsc(id).stream()
-            .map(entry -> new HistoryView(entry.fromStatus, entry.toStatus, entry.actor.id, entry.comment, entry.changedAt)).toList();
+            .map(entry -> new HistoryView(entry.fromStatus, entry.toStatus, entry.actor.getId(), entry.comment, entry.changedAt)).toList();
     }
 
     private void transition(Task task, TaskStatus target, String comment) {
@@ -347,11 +347,11 @@ public class TaskService {
     private static void requireActive(Task task) { if (!task.active) throw new InvalidOperation("Inactive task cannot be updated"); }
 
     private static View view(Task task) {
-        return new View(task.id, task.code, task.name, task.description,
-            task.project == null ? null : task.project.id, task.ownerDepartment.id,
-            task.collaboratingDepartments.stream().map(d -> d.id).collect(Collectors.toUnmodifiableSet()),
-            task.assigneeLinks.stream().map(a -> a.employee.id).collect(Collectors.toUnmodifiableSet()),
-            task.taskLead == null ? null : task.taskLead.id, task.dueDate, task.status, task.priority,
-            task.active, task.approvedBy == null ? null : task.approvedBy.id, task.approvedAt);
+        return new View(task.getId(), task.code, task.name, task.description,
+            task.project == null ? null : task.project.getId(), task.ownerDepartment.getId(),
+            task.collaboratingDepartments.stream().map(Department::getId).collect(Collectors.toUnmodifiableSet()),
+            task.assigneeLinks.stream().map(a -> a.employee.getId()).collect(Collectors.toUnmodifiableSet()),
+            task.taskLead == null ? null : task.taskLead.getId(), task.dueDate, task.status, task.priority,
+            task.active, task.approvedBy == null ? null : task.approvedBy.getId(), task.approvedAt);
     }
 }

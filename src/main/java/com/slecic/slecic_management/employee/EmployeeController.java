@@ -108,7 +108,7 @@ public class EmployeeController {
         @RequestParam(defaultValue = "0") @Min(0) int page,
         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size
     ) {
-        boolean global = access.organizationWide();
+        boolean global = access.organizationWide() || access.canManageEmployees();
         Set<Long> scopes = access.permittedDepartments();
         Long own = access.ownEmployeeId();
         boolean departmentScoped = access.canListDepartmentCoworkers();
@@ -167,7 +167,7 @@ public class EmployeeController {
 
     @PostMapping
     @Transactional
-    @PreAuthorize("hasAuthority('EMPLOYEE_CREATE')")
+    @PreAuthorize("hasAuthority('EMPLOYEE_CREATE') and hasRole('SYSTEM_ADMIN')")
     public ResponseEntity<View> create(@Valid @RequestBody Body b) {
         access.assertCanManageDepartment(b.departmentId());
         Employee e = fill(new Employee(), b);
@@ -181,17 +181,17 @@ public class EmployeeController {
 
     @PutMapping("/{id}")
     @Transactional
-    @PreAuthorize("hasAuthority('EMPLOYEE_UPDATE')")
+    @PreAuthorize("hasAuthority('EMPLOYEE_UPDATE') and hasRole('SYSTEM_ADMIN')")
     public View update(@PathVariable Long id, @Valid @RequestBody UpdateBody b) {
         access.assertCanView(id);
         Employee e = repo.findById(id).orElseThrow(() -> new MissingResource("Employee not found"));
         if (
-            !access.organizationWide() &&
+            !access.canManageEmployees() &&
             (b.employmentStatus() != e.employmentStatus ||
                 !b.dateJoined().equals(e.dateJoined) ||
                 !java.util.Objects.equals(b.dateLeft(), e.dateLeft))
         ) throw new org.springframework.security.access.AccessDeniedException(
-            "Only organization-wide managers can change employment status or dates"
+            "Only system administrators can change employment status or dates"
         );
         EmploymentStatus previousStatus = e.employmentStatus;
         String before = "employeeNumber=" + e.employeeNumber + ";email=" + e.email
@@ -278,7 +278,7 @@ public class EmployeeController {
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasAuthority('EMPLOYEE_DEACTIVATE')")
+    @PreAuthorize("hasAuthority('EMPLOYEE_DEACTIVATE') and hasRole('SYSTEM_ADMIN')")
     @Transactional
     public View status(@PathVariable Long id, @Valid @RequestBody Status b) {
         access.assertCanView(id);
@@ -295,7 +295,7 @@ public class EmployeeController {
     public record Status(@NotNull EmploymentStatus status) {}
 
     @PostMapping("/{id}/department-transfer")
-    @PreAuthorize("hasAuthority('EMPLOYEE_UPDATE')")
+    @PreAuthorize("hasAuthority('EMPLOYEE_UPDATE') and hasRole('SYSTEM_ADMIN')")
     public Object transfer(
         @PathVariable Long id,
         @Valid @RequestBody MembershipService.Transfer b
