@@ -25,15 +25,16 @@ import type { PageResponse } from '@/types/api';
 export function EmployeeDetailPage() {
   const { id } = useParams<{ id: string }>();
   const employeeId = Number(id);
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
-  const canUpdate = hasPermission('EMPLOYEE_UPDATE');
-  const canDeactivate = hasPermission('EMPLOYEE_DEACTIVATE');
+  const isSystemAdmin = user?.roles.includes('SYSTEM_ADMIN') ?? false;
+  const canUpdate = isSystemAdmin && hasPermission('EMPLOYEE_UPDATE');
+  const canDeactivate = isSystemAdmin && hasPermission('EMPLOYEE_DEACTIVATE');
   const canViewRoles = hasPermission('ROLE_VIEW');
-  const canAssignRoles = hasPermission('ROLE_ASSIGN');
-  const canRevokeRoles = hasPermission('ROLE_REVOKE');
+  const canAssignRoles = isSystemAdmin && hasPermission('ROLE_ASSIGN');
+  const canRevokeRoles = isSystemAdmin && hasPermission('ROLE_REVOKE');
   const canViewDepartments = hasPermission('DEPARTMENT_VIEW');
 
   const [editOpen, setEditOpen] = useState(false);

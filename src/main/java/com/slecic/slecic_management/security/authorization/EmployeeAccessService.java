@@ -27,6 +27,10 @@ public class EmployeeAccessService {
         return current.require().isOrganizationWide();
     }
 
+    public boolean canManageEmployees() {
+        return current.require().roleCodes().contains("SYSTEM_ADMIN");
+    }
+
     public Set<Long> permittedDepartments() {
         CurrentPrincipal p = current.require();
         return p
@@ -43,7 +47,9 @@ public class EmployeeAccessService {
 
     public boolean canListDepartmentCoworkers() {
         CurrentPrincipal principal = current.require();
-        return principal.isOrganizationWide() || principal.roleCodes().contains("DEPARTMENT_HEAD");
+        return principal.isOrganizationWide()
+            || principal.roleCodes().contains("SYSTEM_ADMIN")
+            || principal.roleCodes().contains("DEPARTMENT_HEAD");
     }
 
     public Long ownEmployeeId() {
@@ -58,7 +64,11 @@ public class EmployeeAccessService {
         if (
             !p.permissionCodes().contains("EMPLOYEE_VIEW")
         ) throw new org.springframework.security.access.AccessDeniedException("Access denied");
-        if (p.isOrganizationWide() || p.employeeId().equals(targetEmployeeId)) return;
+        if (
+            p.isOrganizationWide()
+                || p.roleCodes().contains("SYSTEM_ADMIN")
+                || p.employeeId().equals(targetEmployeeId)
+        ) return;
         Set<Long> deptIds = p.roleCodes().contains("DEPARTMENT_HEAD")
             ? permittedDepartments()
             : Set.of();
@@ -73,9 +83,7 @@ public class EmployeeAccessService {
 
     public void assertCanManageDepartment(Long departmentId) {
         CurrentPrincipal p = current.require();
-        if (p.isOrganizationWide()) return;
-        if (
-            !permittedDepartments().contains(departmentId)
-        ) throw new org.springframework.security.access.AccessDeniedException("Access denied");
+        if (p.roleCodes().contains("SYSTEM_ADMIN")) return;
+        throw new org.springframework.security.access.AccessDeniedException("Access denied");
     }
 }

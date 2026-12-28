@@ -18,6 +18,8 @@ public class Department {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
+    public Long getId() { return id; }
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "organization_id", nullable = false)
     public Organization organization;

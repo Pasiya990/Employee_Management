@@ -77,13 +77,45 @@ class EmployeeAccessServiceTest {
     }
 
     @Test
-    void chairmanCanReadAcrossDepartments() {
+    void chairmanCanReadAcrossDepartmentsButCannotManageDepartments() {
         CurrentPrincipal p = principal("CHAIRMAN", 1L, null);
         when(current.require()).thenReturn(p);
         EmployeeAccessService access = new EmployeeAccessService(current, memberships);
 
         assertDoesNotThrow(() -> access.assertCanView(2L));
         assertTrue(access.canListDepartmentCoworkers());
+        assertFalse(access.canManageEmployees());
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () ->
+            access.assertCanManageDepartment(9L)
+        );
+        verifyNoInteractions(memberships);
+    }
+
+    @Test
+    void generalManagerCanReadAcrossDepartmentsButCannotManageDepartments() {
+        CurrentPrincipal p = principal("GENERAL_MANAGER", 1L, null);
+        when(current.require()).thenReturn(p);
+        EmployeeAccessService access = new EmployeeAccessService(current, memberships);
+
+        assertDoesNotThrow(() -> access.assertCanView(2L));
+        assertTrue(access.canListDepartmentCoworkers());
+        assertFalse(access.canManageEmployees());
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () ->
+            access.assertCanManageDepartment(9L)
+        );
+        verifyNoInteractions(memberships);
+    }
+
+    @Test
+    void systemAdminCanViewAndManageAcrossDepartments() {
+        CurrentPrincipal p = principal("SYSTEM_ADMIN", 1L, null);
+        when(current.require()).thenReturn(p);
+        EmployeeAccessService access = new EmployeeAccessService(current, memberships);
+
+        assertDoesNotThrow(() -> access.assertCanView(2L));
+        assertTrue(access.canListDepartmentCoworkers());
+        assertTrue(access.canManageEmployees());
+        assertDoesNotThrow(() -> access.assertCanManageDepartment(9L));
         verifyNoInteractions(memberships);
     }
 
